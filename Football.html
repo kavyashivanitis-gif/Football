@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Ultimate Football Game - Commentary</title>
+<style>
+body { margin:0; overflow:hidden; background:black; touch-action:none; }
+canvas { display:block; }
+#ui {
+  position:absolute; top:10px; left:10px; color:white; font-family:Arial;
+}
+#commentary {
+  position:absolute; bottom:10px; left:50%; transform:translateX(-50%);
+  color:#fff; font-family:Arial; font-size:18px; background:rgba(0,0,0,0.5);
+  padding:5px 10px; border-radius:5px;
+  max-width:90%; text-align:center;
+}
+#buttons {
+  position:absolute; top:50px; left:10px;
+}
+#buttons button { font-size:16px; margin:3px; padding:5px 10px; }
+</style>
+</head>
+<body>
+
+<div id="ui">Room: 1234 | Score: 0 - 0 | Mode: MATCH</div>
+<div id="commentary">Game starts! ⚽</div>
+<div id="buttons">
+  <button id="shootBtn">Shoot</button>
+  <button id="modeBtn">Toggle UCL</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// Scores & mode
+let scoreA = 0, scoreB = 0;
+let mode = "match";
+
+// Players
+let p1 = {x:200,y:300,color:"blue",name:"Messi"};
+let p2 = {x:canvas.width-200,y:300,color:"red",name:"Ronaldo"};
+let ball = {x:canvas.width/2,y:canvas.height/2,dx:0,dy:0};
+
+// Keyboard & touch
+let keys = {};
+document.addEventListener("keydown", e=>keys[e.key]=true);
+document.addEventListener("keyup", e=>keys[e.key]=false);
+
+const shootBtn = document.getElementById("shootBtn");
+shootBtn.addEventListener("touchstart",()=>shoot(p1));
+shootBtn.addEventListener("mousedown",()=>shoot(p1));
+
+// Controller
+let gamepadIndex = null;
+window.addEventListener("gamepadconnected", e=>{ gamepadIndex=e.gamepad.index; });
+function getGamepad(){ return gamepadIndex!==null ? navigator.getGamepads()[gamepadIndex] : null; }
+
+// Commentary
+let commentaryEl = document.getElementById("commentary");
+function updateCommentary(text){ commentaryEl.innerText = text; }
+
+// Crowd
+let crowd=[];
+for(let i=0;i<200;i++){
+  crowd.push({
+    x: Math.random()*canvas.width,
+    y: Math.random()<0.5? Math.random()*80 : canvas.height-80+Math.random()*80,
+    color:`hsl(${Math.random()*360},70%,60%)`,
+    size:Math.random()*4+2
+  });
+}
+
+// Draw stadium + fans
+function drawStadium(){
+  ctx.fillStyle="#333";
+  ctx.fillRect(0,0,canvas.width,80);
+  ctx.fillRect(0,canvas.height-80,canvas.width,80);
+  crowd.forEach(f=>{
+    ctx.fillStyle=f.color;
+    ctx.beginPath();
+    ctx.arc(f.x,f.y+Math.sin(Date.now()/200 + f.x)*2,f.size,0,Math.PI*2);
+    ctx.fill();
+  });
+}
+
+// Draw field
+function drawField(){
+  let g = ctx.createLinearGradient(0,0,0,canvas.height);
+  g.addColorStop(0,"#1e7d32");
+  g.addColorStop(1,"#0b3d1f");
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="white";
+  ctx.beginPath();
+  ctx.moveTo(canvas.width/2,0);
+  ctx.lineTo(canvas.width/2,canvas.height);
+  ctx.stroke();
+}
+
+// Shoot
+function shoot(player){
+  let d = Math.hypot(player.x-ball.x,player.y-ball.y);
+  if(d<40){ 
+    ball.dx = (player==p1?1:-1)*10; 
+    ball.dy = (Math.random()-0.5)*6;
+    updateCommentary(`${player.name} takes a shot! 🔥`);
+  }
+}
+
+// Update
+function update(){
+  let speed=5;
+
+  // Keyboard Player 1
+  if(keys["w"]) p1.y-=speed;
+  if(keys["s"]) p1.y+=speed;
+  if(keys["a"]) p1.x-=speed;
+  if(keys["d"]) p1.x+=speed;
+  if(keys[" "]) shoot(p1);
+
+  // Keyboard Player 2
+  if(keys["ArrowUp"]) p2.y-=speed;
+  if(keys["ArrowDown"]) p2.y+=speed;
+  if(keys["ArrowLeft"]) p2.x-=speed;
+  if(keys["ArrowRight"]) p2.x+=speed;
+  if(keys["Enter"]) shoot(p2);
+
+  // Controller Player 1
+  let gp = getGamepad();
+  if(gp){
+    p1.x += gp.axes[0]*speed*2;
+    p1.y += gp.axes[1]*speed*2;
+    if(gp.buttons[0].pressed) shoot(p1);
+  }
+
+  // Ball physics
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+  ball.dx *= 0.95;
+  ball.dy *= 0.95;
+
+  // Goals
+  if(ball.x<50){ scoreB++; reset(); updateCommentary(`${p2.name} scores a GOAL! 🥅`);}
+  if(ball.x>canvas.width-50){ scoreA++; reset(); updateCommentary(`${p1.name} scores a GOAL! 🥅`);}
+
+  document.getElementById("ui").innerText = `Room: 1234 | ${scoreA} - ${scoreB} | Mode: ${mode.toUpperCase()}`;
+}
+
+// Reset
+function reset(){
+  ball.x=canvas.width/2; ball.y=canvas.height/2;
+  ball.dx=0; ball.dy=0;
+}
+
+// Draw
+function draw(){
+  drawField();
+  drawStadium();
+
+  // Players
+  ctx.fillStyle=p1.color; ctx.beginPath(); ctx.arc(p1.x,p1.y,20,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=p2.color; ctx.beginPath(); ctx.arc(p2.x,p2.y,20,0,Math.PI*2); ctx.fill();
+
+  // Ball
+  ctx.fillStyle="white"; ctx.beginPath(); ctx.arc(ball.x,ball.y,10,0,Math.PI*2); ctx.fill();
+}
+
+// Loop
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+loop();
+
+// Buttons
+document.getElementById("modeBtn").addEventListener("click",()=>{
+  mode = (mode=="match"?"ucl":"match");
+  updateCommentary(`Mode switched to ${mode.toUpperCase()}!`);
+});
+</script>
+
+</body>
+</html>
